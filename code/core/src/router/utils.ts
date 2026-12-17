@@ -194,7 +194,7 @@ export const buildArgsParam = (initialArgs: Args | undefined, args: Args): strin
   }
 
   const object = Object.entries(update).reduce((acc, [key, value]) => {
-    if (validateArgs(key, value)) {
+    if (key.split('.').every((part) => validateArgs(part, value))) {
       return Object.assign(acc, { [key]: value });
     }
     once.warn(dedent`

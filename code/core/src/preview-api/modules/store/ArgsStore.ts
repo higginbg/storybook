@@ -1,6 +1,8 @@
 import type { ArgTypes, PreparedStory } from 'storybook/internal/types';
 import type { Args, StoryId } from 'storybook/internal/types';
 
+import { isPlainObject } from 'es-toolkit/predicate';
+
 import { DEEPLY_EQUAL, combineArgs, deepDiff, mapArgsToTypes, validateOptions } from './args.ts';
 import { inferArgTypes } from './inferArgTypes.ts';
 
@@ -24,6 +26,55 @@ const argTypesForValidation = (story: PreparedStory<any>): ArgTypes =>
         initialArgs: story.initialArgs,
       })
     : story.argTypes;
+
+const takePath = (
+  args: Args,
+  [key, ...rest]: string[]
+): { value: unknown; remaining: Args } | undefined => {
+  if (!Object.hasOwn(args, key)) {
+    return undefined;
+  }
+
+  const { [key]: value, ...siblings } = args;
+  if (rest.length === 0) {
+    return { value, remaining: siblings };
+  }
+
+  const taken = isPlainObject(value) ? takePath(value, rest) : undefined;
+  if (!taken) {
+    return undefined;
+  }
+
+  const isEmpty = Object.keys(taken.remaining).length === 0;
+  return {
+    value: taken.value,
+    remaining: isEmpty ? siblings : { ...siblings, [key]: taken.remaining },
+  };
+};
+
+/**
+ * The URL parser reads `a.b:value` as `{ a: { b: 'value' } }`, which wouldn't match an argType named
+ * `a.b`. This moves those values back under their dotted key and leaves any siblings nested.
+ */
+const restoreDottedArgs = (persisted: Args, argTypes: ArgTypes): Args => {
+  // Deepest first, so `a.b.c` is taken out before `a.b` claims the rest of its object
+  const paths = Object.keys(argTypes)
+    .filter((key) => key.includes('.'))
+    .map((key) => key.split('.'))
+    .sort((a, b) => b.length - a.length);
+
+  let remaining = persisted;
+  const restored: Args = {};
+  for (const path of paths) {
+    const taken = takePath(remaining, path);
+    if (taken) {
+      remaining = taken.remaining;
+      restored[path.join('.')] = taken.value;
+    }
+  }
+
+  return { ...remaining, ...restored };
+};
 
 export class ArgsStore {
   initialArgsByStoryId: Record<StoryId, Args> = {};
@@ -67,7 +118,8 @@ export class ArgsStore {
   updateFromPersisted(story: PreparedStory<any>, persisted: Args) {
     // Use the argType to ensure we aren't persisting the wrong type of value to the type.
     // For instance you could try and set a string-valued arg to a number by changing the URL
-    const mappedPersisted = mapArgsToTypes(persisted, argTypesForValidation(story));
+    const argTypes = argTypesForValidation(story);
+    const mappedPersisted = mapArgsToTypes(restoreDottedArgs(persisted, argTypes), argTypes);
 
     return this.updateFromDelta(story, mappedPersisted);
   }

@@ -216,6 +216,25 @@ describe('buildArgsParam', () => {
     expect(param).toEqual('key:!date(2001-02-03T04:05:06.789Z)');
   });
 
+  describe('dotted keys', () => {
+    it.each([
+      ['a.b', 'val', 'a.b:val'],
+      ['a.b.c', 'val', 'a.b.c:val'],
+      ['a.b', 2, 'a.b:2'],
+      ['a.b', false, 'a.b:!false'],
+    ])('builds %s with value %s', (key, value, expected) => {
+      expect(buildArgsParam({}, { [key]: value })).toEqual(expected);
+    });
+
+    it.each(['.a', 'a.', 'a..b', '.', 'a.<b>'])('omits the invalid key %s', (key) => {
+      expect(buildArgsParam({}, { [key]: 'val' })).toEqual('');
+    });
+
+    it('omits an unsafe value', () => {
+      expect(buildArgsParam({}, { 'a.b': '<script>' })).toEqual('');
+    });
+  });
+
   describe('with initial state', () => {
     it('omits unchanged values', () => {
       const param = buildArgsParam({ one: 1 }, { one: 1, two: 2 });
