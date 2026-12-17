@@ -61,6 +61,18 @@ describe('previewStories', () => {
     expect(url).toContain('theme:dark');
   });
 
+  it('appends props with dotted keys to the args query param', () => {
+    const result = previewStories({
+      origin: 'http://localhost:6006',
+      index,
+      stories: [{ storyId: 'button--primary', props: { 'a.b': 'val' } }],
+    });
+
+    expect(result.stories[0]).toMatchObject({
+      previewUrl: 'http://localhost:6006/?path=/story/button--primary&args=a.b:val',
+    });
+  });
+
   it('returns a per-input error for a missing storyId', () => {
     const input: StoryInput = { storyId: 'missing--story' };
     const result = previewStories({

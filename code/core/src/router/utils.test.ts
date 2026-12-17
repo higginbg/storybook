@@ -216,6 +216,37 @@ describe('buildArgsParam', () => {
     expect(param).toEqual('key:!date(2001-02-03T04:05:06.789Z)');
   });
 
+  describe('dotted keys', () => {
+    it('builds a key that ends in prototype', () => {
+      const argTypes = { 'a.prototype': {} };
+      expect(buildArgsParam({}, { 'a.prototype': 'val' }, { argTypes })).toEqual('a.prototype:val');
+    });
+
+    it.each([
+      '.a',
+      'a.',
+      'a..b',
+      '.',
+      'a.<b>',
+      'a.__proto__',
+      'a.constructor',
+      '__proto__.a',
+      'constructor.a',
+      'prototype.a',
+      'a.prototype.b',
+    ])('omits the invalid key %s', (key) => {
+      expect(buildArgsParam({}, { [key]: 'val' }, { argTypes: { [key]: {} } })).toEqual('');
+    });
+
+    it('omits an unsafe value', () => {
+      expect(buildArgsParam({}, { 'a.b': '<script>' }, { argTypes: { 'a.b': {} } })).toEqual('');
+    });
+
+    it('omits dotted keys without argTypes', () => {
+      expect(buildArgsParam({}, { 'theme.accent': 'blue' })).toEqual('');
+    });
+  });
+
   describe('with initial state', () => {
     it('omits unchanged values', () => {
       const param = buildArgsParam({ one: 1 }, { one: 1, two: 2 });

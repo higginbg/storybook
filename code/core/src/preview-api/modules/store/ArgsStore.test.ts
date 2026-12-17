@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { buildArgsParam, queryFromLocation, stringifyQuery } from '../../../router/utils.ts';
 import { parseArgsParam } from '../preview-web/parseArgsParam.ts';
 import { ArgsStore } from './ArgsStore.ts';
 
@@ -225,6 +226,112 @@ describe('ArgsStore', () => {
       } as any;
       store.updateFromPersisted(story, parseArgsParam('code:007;month:03;count:1.50'));
       expect(store.get('id')).toEqual({ code: '007', month: '03', count: 1.5 });
+    });
+
+    describe('dotted argTypes', () => {
+      const objectType = { type: { name: 'object', value: {} } };
+      const numberType = { type: { name: 'number' } };
+      const restore = (argTypes: any, param: string, initialArgs: any = {}) => {
+        const store = new ArgsStore();
+        const story = { id: 'id', initialArgs, argTypes } as any;
+        store.setInitial(story);
+        store.updateFromPersisted(story, parseArgsParam(param));
+        return store.get('id');
+      };
+
+      it.each([
+        ['a dotted arg', { 'a.b': stringType }, {}, { 'a.b': 'val' }, 'a.b:val'],
+        ['a deeply dotted arg', { 'a.b.c': stringType }, {}, { 'a.b.c': 'val' }, 'a.b.c:val'],
+        [
+          'an object in a dotted arg',
+          { 'a.b': objectType },
+          {},
+          { 'a.b': { c: 'val' } },
+          'a.b.c:val',
+        ],
+        [
+          'dotted args with the same prefix',
+          { 'a.b': numberType, 'a.c': booleanType },
+          {},
+          { 'a.b': 2, 'a.c': true },
+          'a.b:2;a.c:!true',
+        ],
+        [
+          'a field of an object arg that a dotted argType describes',
+          { a: objectType, 'a.b': stringType },
+          { a: { b: 'one' } },
+          { a: { b: 'two' } },
+          'a.b:two',
+        ],
+        [
+          'a field described by a dotted argType with options',
+          { a: objectType, 'a.b': { ...stringType, options: ['p'] } },
+          { a: { b: 'one' } },
+          { a: { b: 'two' } },
+          'a.b:two',
+        ],
+      ])('round-trips %s', (_, argTypes, initialArgs, args, expectedParam) => {
+        const param = buildArgsParam(initialArgs, args, { argTypes });
+        const query = queryFromLocation({ search: stringifyQuery({ args: param }) });
+        expect(param).toBe(expectedParam);
+        expect(restore(argTypes, query.args, initialArgs)).toEqual(args);
+      });
+
+      it.each([
+        [
+          'an object parent',
+          { a: objectType, 'a.b': stringType },
+          { a: { b: 'one' }, 'a.b': 'one' },
+          { a: { b: 'x' }, 'a.b': 'y' },
+          'a.b:x',
+        ],
+        [
+          'a scalar parent',
+          { a: stringType, 'a.b': stringType },
+          { a: 'i', 'a.b': 'i' },
+          { a: 'x', 'a.b': 'y' },
+          'a:x',
+        ],
+        [
+          'a scalar parent declared after it',
+          { 'a.b': stringType, a: stringType },
+          { 'a.b': 'i', a: 'i' },
+          { 'a.b': 'y', a: 'x' },
+          'a:x',
+        ],
+        [
+          'a parent with an argType and no value',
+          { a: stringType, 'a.b': stringType },
+          {},
+          { 'a.b': 'y' },
+          '',
+        ],
+        [
+          'a parent with a value and no argType',
+          { 'a.b': stringType },
+          { a: 'i' },
+          { a: 'i', 'a.b': 'y' },
+          '',
+        ],
+        ['a dotted parent', { 'a.b': stringType, 'a.b.c': stringType }, {}, { 'a.b.c': 'y' }, ''],
+      ])(
+        'leaves a dotted arg with %s out of the URL',
+        (_, argTypes, initialArgs, args, expected) => {
+          expect(buildArgsParam(initialArgs, args, { argTypes })).toBe(expected);
+        }
+      );
+
+      it('reads a dotted path as a field when the parent has an argType and no value', () => {
+        expect(restore({ a: objectType, 'a.b': stringType }, 'a.b:val')).toEqual({
+          a: { b: 'val' },
+        });
+      });
+
+      it('checks the value against the options of the dotted argType', () => {
+        const argTypes = { 'a.b': { ...stringType, options: ['x', 'y'] } };
+        expect(restore(argTypes, 'a.b:x')).toEqual({ 'a.b': 'x' });
+        expect(restore(argTypes, 'a.b:z')).toEqual({});
+      });
     });
 
     // Server docgen keeps `argTypes` annotation-only, so a plain `args` entry arrives here without
