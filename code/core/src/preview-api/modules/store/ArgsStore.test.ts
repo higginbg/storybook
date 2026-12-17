@@ -327,6 +327,14 @@ describe('ArgsStore', () => {
         });
       });
 
+      it.each([
+        ['string', stringType, 'Alice'],
+        ['number', numberType, 1],
+        ['boolean', booleanType, true],
+      ])('keeps the value of a %s dotted arg when the path goes deeper', (_, argType, value) => {
+        expect(restore({ 'a.b': argType }, 'a.b.c:y', { 'a.b': value })).toEqual({ 'a.b': value });
+      });
+
       it('checks the value against the options of the dotted argType', () => {
         const argTypes = { 'a.b': { ...stringType, options: ['x', 'y'] } };
         expect(restore(argTypes, 'a.b:x')).toEqual({ 'a.b': 'x' });

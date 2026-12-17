@@ -1,4 +1,4 @@
-import type { ArgTypes, PreparedStory } from 'storybook/internal/types';
+import type { ArgTypes, InputType, PreparedStory, SBType } from 'storybook/internal/types';
 import type { Args, StoryId } from 'storybook/internal/types';
 
 import { isPlainObject } from 'es-toolkit/predicate';
@@ -53,6 +53,9 @@ const takePath = (
   };
 };
 
+const canHold = (argType: InputType, value: unknown) =>
+  !isPlainObject(value) || !argType.type || (argType.type as SBType).name === 'object';
+
 // The URL parser reads `a.b:value` as `{ a: { b: 'value' } }`
 const restoreDottedArgs = (persisted: Args, argTypes: ArgTypes, initialArgs: Args): Args => {
   let remaining = persisted;
@@ -61,7 +64,7 @@ const restoreDottedArgs = (persisted: Args, argTypes: ArgTypes, initialArgs: Arg
     const taken = isUnambiguousDottedKey(key, argTypes, initialArgs)
       ? takePath(remaining, key.split('.'))
       : undefined;
-    if (taken) {
+    if (taken && canHold(argTypes[key], taken.value)) {
       remaining = taken.remaining;
       restored[key] = taken.value;
     }
