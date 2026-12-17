@@ -290,7 +290,7 @@ describe('ArgsStore', () => {
 
       it('round-trips through the URL', () => {
         const argTypes = { 'a.b': stringType, count: numberType };
-        const param = buildArgsParam({}, { 'a.b': 'val', count: 3 });
+        const param = buildArgsParam({}, { 'a.b': 'val', count: 3 }, { allowDottedKeys: true });
         expect(restore(argTypes, param)).toEqual({ 'a.b': 'val', count: 3 });
       });
     });

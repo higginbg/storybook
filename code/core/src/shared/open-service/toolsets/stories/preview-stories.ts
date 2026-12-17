@@ -36,7 +36,9 @@ export function previewStories({
     const indexEntry = story.entry;
     let previewUrl = `${origin}/?path=/story/${indexEntry.id}`;
 
-    const argsParam = buildArgsParam({}, story.input.props ?? {});
+    const argsParam = buildArgsParam({}, story.input.props ?? {}, {
+      allowDottedKeys: true,
+    });
     if (argsParam) {
       previewUrl += `&args=${argsParam}`;
     }

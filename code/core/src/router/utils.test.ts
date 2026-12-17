@@ -223,15 +223,19 @@ describe('buildArgsParam', () => {
       ['a.b', 2, 'a.b:2'],
       ['a.b', false, 'a.b:!false'],
     ])('builds %s with value %s', (key, value, expected) => {
-      expect(buildArgsParam({}, { [key]: value })).toEqual(expected);
+      expect(buildArgsParam({}, { [key]: value }, { allowDottedKeys: true })).toEqual(expected);
     });
 
     it.each(['.a', 'a.', 'a..b', '.', 'a.<b>'])('omits the invalid key %s', (key) => {
-      expect(buildArgsParam({}, { [key]: 'val' })).toEqual('');
+      expect(buildArgsParam({}, { [key]: 'val' }, { allowDottedKeys: true })).toEqual('');
     });
 
     it('omits an unsafe value', () => {
-      expect(buildArgsParam({}, { 'a.b': '<script>' })).toEqual('');
+      expect(buildArgsParam({}, { 'a.b': '<script>' }, { allowDottedKeys: true })).toEqual('');
+    });
+
+    it('omits dotted keys unless they are allowed', () => {
+      expect(buildArgsParam({}, { 'theme.accent': 'blue' })).toEqual('');
     });
   });
 

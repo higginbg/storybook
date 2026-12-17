@@ -186,7 +186,12 @@ const decodeKnownQueryChar = (chr: string) => {
 };
 const knownQueryChar = /%[0-9A-F]{2}/g;
 
-export const buildArgsParam = (initialArgs: Args | undefined, args: Args): string => {
+export const buildArgsParam = (
+  initialArgs: Args | undefined,
+  args: Args,
+  // Only enable this where the reader restores dotted keys, which `GlobalsStore` does not.
+  { allowDottedKeys = false }: { allowDottedKeys?: boolean } = {}
+): string => {
   const update = deepDiff(initialArgs, args);
 
   if (!update || update === DEEPLY_EQUAL) {
@@ -194,7 +199,8 @@ export const buildArgsParam = (initialArgs: Args | undefined, args: Args): strin
   }
 
   const object = Object.entries(update).reduce((acc, [key, value]) => {
-    if (key.split('.').every((part) => validateArgs(part, value))) {
+    const keyParts = allowDottedKeys ? key.split('.') : [key];
+    if (keyParts.every((part) => validateArgs(part, value))) {
       return Object.assign(acc, { [key]: value });
     }
     once.warn(dedent`
