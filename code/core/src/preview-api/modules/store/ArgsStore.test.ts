@@ -270,6 +270,20 @@ describe('ArgsStore', () => {
           { a: { b: 'two' } },
           'a.b:two',
         ],
+        [
+          'a dotted arg with an initial value and a hidden parent',
+          { a: { table: { disable: true } }, 'a.b': stringType },
+          { a: { b: 'one' }, 'a.b': 'one' },
+          { a: { b: 'one' }, 'a.b': 'two' },
+          'a.b:two',
+        ],
+        [
+          'a deeply dotted arg with an initial value and a hidden parent',
+          { a: { table: { disable: true } }, 'a.b.c': stringType },
+          { a: { b: { c: 'one' } }, 'a.b.c': 'one' },
+          { a: { b: { c: 'one' } }, 'a.b.c': 'two' },
+          'a.b.c:two',
+        ],
       ])('round-trips %s', (_, argTypes, initialArgs, args, expectedParam) => {
         const param = buildArgsParam(initialArgs, args, { argTypes });
         const query = queryFromLocation({ search: stringifyQuery({ args: param }) });
@@ -325,6 +339,11 @@ describe('ArgsStore', () => {
         expect(restore({ a: objectType, 'a.b': stringType }, 'a.b:val')).toEqual({
           a: { b: 'val' },
         });
+      });
+
+      it('reads a dotted path as a field when the parent is hidden and the dotted arg has no initial value', () => {
+        const argTypes = { a: { ...objectType, table: { disable: true } }, 'a.b': stringType };
+        expect(restore(argTypes, 'a.b:two', { a: { b: 'one' } })).toEqual({ a: { b: 'two' } });
       });
 
       it.each([
