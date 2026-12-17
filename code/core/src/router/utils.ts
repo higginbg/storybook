@@ -187,6 +187,13 @@ const decodeKnownQueryChar = (chr: string) => {
 };
 const knownQueryChar = /%[0-9A-F]{2}/g;
 
+const survivesArgsParser = (keyParts: string[]) =>
+  keyParts.every((part, index) =>
+    index < keyParts.length - 1
+      ? !['__proto__', 'constructor', 'prototype'].includes(part)
+      : !['__proto__', 'constructor'].includes(part)
+  );
+
 export const buildArgsParam = (
   initialArgs: Args | undefined,
   args: Args,
@@ -202,7 +209,8 @@ export const buildArgsParam = (
     const isDottedArg =
       argTypes !== undefined &&
       (Object.hasOwn(argTypes, key) || Object.hasOwn(initialArgs ?? {}, key)) &&
-      isUnambiguousDottedKey(key, argTypes, initialArgs, args);
+      isUnambiguousDottedKey(key, argTypes, initialArgs, args) &&
+      survivesArgsParser(key.split('.'));
     const keyParts = isDottedArg ? key.split('.') : [key];
     if (keyParts.every((part) => validateArgs(part, value))) {
       return Object.assign(acc, { [key]: value });

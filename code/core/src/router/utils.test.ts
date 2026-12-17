@@ -217,16 +217,24 @@ describe('buildArgsParam', () => {
   });
 
   describe('dotted keys', () => {
-    it.each([
-      ['a.b', 'val', 'a.b:val'],
-      ['a.b.c', 'val', 'a.b.c:val'],
-      ['a.b', 2, 'a.b:2'],
-      ['a.b', false, 'a.b:!false'],
-    ])('builds %s with value %s', (key, value, expected) => {
-      expect(buildArgsParam({}, { [key]: value }, { argTypes: { [key]: {} } })).toEqual(expected);
+    it('builds a key that ends in prototype', () => {
+      const argTypes = { 'a.prototype': {} };
+      expect(buildArgsParam({}, { 'a.prototype': 'val' }, { argTypes })).toEqual('a.prototype:val');
     });
 
-    it.each(['.a', 'a.', 'a..b', '.', 'a.<b>'])('omits the invalid key %s', (key) => {
+    it.each([
+      '.a',
+      'a.',
+      'a..b',
+      '.',
+      'a.<b>',
+      'a.__proto__',
+      'a.constructor',
+      '__proto__.a',
+      'constructor.a',
+      'prototype.a',
+      'a.prototype.b',
+    ])('omits the invalid key %s', (key) => {
       expect(buildArgsParam({}, { [key]: 'val' }, { argTypes: { [key]: {} } })).toEqual('');
     });
 

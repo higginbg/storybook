@@ -278,6 +278,34 @@ describe('initModule', () => {
     expect(store.getState().customQueryParams).toEqual({ args: 'b:2' });
   });
 
+  it('writes a changed dotted arg to the args param on SET_CURRENT_STORY', () => {
+    const location = {};
+    store.setState({ ...storyState('test--story'), location });
+
+    const navigate = vi.fn();
+    const channel = new EventEmitter();
+    initURL({
+      store,
+      provider: { channel },
+      state: { location },
+      navigate,
+      fullAPI: Object.assign(fullAPI, {
+        getCurrentStoryData: () => ({
+          type: 'story',
+          subtype: 'story',
+          args: { 'a.b': 'two' },
+          initialArgs: { 'a.b': 'one' },
+          argTypes: { 'a.b': {} },
+        }),
+      }),
+    });
+    channel.emit(SET_CURRENT_STORY);
+    expect(navigate).toHaveBeenCalledWith(
+      '/story/test--story&args=a.b:two',
+      expect.objectContaining({ replace: true })
+    );
+  });
+
   it('updates globals param on GLOBALS_UPDATED', async () => {
     const location = {};
     store.setState({ ...storyState('test--story'), location });
