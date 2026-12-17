@@ -6,6 +6,7 @@ import type { Options as QueryOptions } from 'picoquery';
 import { parse, stringify } from 'picoquery';
 import { dedent } from 'ts-dedent';
 import { isReviewSummaryPath } from '../shared/review/routes.ts';
+import { isUnambiguousDottedKey } from '../shared/utils/dotted-args.ts';
 
 export interface StoryData {
   viewMode?: string;
@@ -186,7 +187,11 @@ const decodeKnownQueryChar = (chr: string) => {
 };
 const knownQueryChar = /%[0-9A-F]{2}/g;
 
-export const buildArgsParam = (initialArgs: Args | undefined, args: Args): string => {
+export const buildArgsParam = (
+  initialArgs: Args | undefined,
+  args: Args,
+  { argTypes }: { argTypes?: Args } = {}
+): string => {
   const update = deepDiff(initialArgs, args);
 
   if (!update || update === DEEPLY_EQUAL) {
@@ -194,7 +199,12 @@ export const buildArgsParam = (initialArgs: Args | undefined, args: Args): strin
   }
 
   const object = Object.entries(update).reduce((acc, [key, value]) => {
-    if (validateArgs(key, value)) {
+    const isDottedArg =
+      argTypes !== undefined &&
+      (Object.hasOwn(argTypes, key) || Object.hasOwn(initialArgs ?? {}, key)) &&
+      isUnambiguousDottedKey(key, argTypes, initialArgs, args);
+    const keyParts = isDottedArg ? key.split('.') : [key];
+    if (keyParts.every((part) => validateArgs(part, value))) {
       return Object.assign(acc, { [key]: value });
     }
     once.warn(dedent`

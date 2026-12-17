@@ -368,7 +368,9 @@ export const init: ModuleFn<SubAPI, SubState> = (moduleArgs) => {
     }
 
     const { args, initialArgs } = currentStory;
-    const argsString = buildArgsParam(initialArgs, args as Args);
+    const argsString = buildArgsParam(initialArgs, args as Args, {
+      argTypes: currentStory.argTypes,
+    });
     navigateTo(`${path}${hash}`, { ...queryParams, args: argsString || null }, { replace: true });
     api.setQueryParams({ args: argsString || null });
   };
